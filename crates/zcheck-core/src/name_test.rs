@@ -4,16 +4,27 @@ use std::str::FromStr;
 
 use super::TaskName;
 
-#[test]
-fn accepts_the_schema_shape() {
-    for source in ["check", "rust-lint", "test_2", "a"] {
-        assert!(TaskName::from_str(source).is_ok(), "rejected {source}");
-    }
+sprock::spec! {
+    "accepts the schema shape";
+    expect:
+        TaskName::from_str(source).is_ok();
+    where:
+        source;
+        word: "check";
+        hyphen: "rust-lint";
+        underscore_and_digit: "test_2";
+        single_letter: "a";
 }
 
-#[test]
-fn rejects_names_that_could_weaken_lookup() {
-    for source in ["", "Check", "2test", "rust.lint", "rust lint"] {
-        assert!(TaskName::from_str(source).is_err(), "accepted {source}");
-    }
+sprock::spec! {
+    "rejects names that could weaken lookup";
+    expect:
+        TaskName::from_str(source).is_err();
+    where:
+        source;
+        empty: "";
+        uppercase: "Check";
+        leading_digit: "2test";
+        period: "rust.lint";
+        space: "rust lint";
 }

@@ -46,7 +46,8 @@ def check_required_files(errors: list[str]) -> None:
         ".gitattributes",
         ".github/actions/setup-zcheck/action.yml",
         ".github/actions/setup-zcheck/install.py",
-        ".github/actions/setup-zcheck/test_install.py",
+        ".github/actions/setup-zcheck/installation_fixture.py",
+        "crates/zcheck-testkit/tests/setup_action.rs",
         ".github/actions/setup-zrail/action.yml",
         ".github/workflows/ci.yml",
         ".github/workflows/authority.yml",
@@ -242,7 +243,12 @@ def check_rust(errors: list[str]) -> None:
         if not source.startswith("//!"):
             errors.append(f"{name}: missing //! module contract")
         is_test = path.name.endswith("_test.rs") or "/tests/" in f"/{name}"
-        if not is_test and (INLINE_TEST.search(source) is not None or "#[test]" in source):
+        if not is_test and (
+            INLINE_TEST.search(source) is not None
+            or "#[test]" in source
+            or "#[sprock::test" in source
+            or "sprock::spec!" in source
+        ):
             errors.append(f"{name}: tests must be in sibling or integration-test files")
         check_facade(path, source, errors)
         check_test_file(path, errors)

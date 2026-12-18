@@ -235,6 +235,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "sprock"
+version = "1.0.0"
+source = "git+https://github.com/zsumz/sprock.git?rev=c22b227953d5803118fdd60104b6be90dd781d82#c22b227953d5803118fdd60104b6be90dd781d82"
+dependencies = [
+ "sprock-macros",
+]
+
+[[package]]
+name = "sprock-macros"
+version = "1.0.0"
+source = "git+https://github.com/zsumz/sprock.git?rev=c22b227953d5803118fdd60104b6be90dd781d82#c22b227953d5803118fdd60104b6be90dd781d82"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
+]
+
+[[package]]
 name = "syn"
 version = "2.0.119"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -513,6 +531,7 @@ dependencies = [
  "serde_json",
  "sha2",
  "signal-hook",
+ "sprock",
  "win32job",
  "zcheck-core",
  "zcheck-testkit",
@@ -524,6 +543,7 @@ version = "0.0.2"
 dependencies = [
  "serde",
  "serde_json",
+ "sprock",
  "toml",
 ]
 
@@ -531,6 +551,8 @@ dependencies = [
 name = "zcheck-testkit"
 version = "0.0.2"
 dependencies = [
+ "serde_json",
+ "sprock",
  "zcheck-core",
 ]
 

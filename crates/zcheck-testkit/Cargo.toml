@@ -12,6 +12,8 @@ description = "Adversarial repository fixtures for zcheck conformance."
 publish = false
 
 [dev-dependencies]
+serde_json.workspace = true
+sprock.workspace = true
 zcheck-core.workspace = true
 
 [lints]

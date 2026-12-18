@@ -9,9 +9,10 @@ fn names(plan: &crate::Plan) -> Vec<&str> {
         .collect()
 }
 
-#[test]
-fn resolves_shared_dependencies_once_in_dependency_order() {
-    let source = r#"
+sprock::spec! {
+    "resolves shared dependencies once in dependency order";
+    given:
+        let source = r#"
 schema = 1
 
 [tasks.provenance]
@@ -28,26 +29,24 @@ run = ["cargo", "test"]
 [tasks.check]
 needs = ["lint", "test"]
 "#;
-    let manifest = Manifest::parse(source);
-    let selection = "check".parse::<TaskName>().ok();
-    let plan = manifest
-        .ok()
-        .zip(selection)
-        .and_then(|(value, name)| value.plan(&[name], Platform::Linux).ok());
-    assert_eq!(
-        plan.as_ref().map(names),
-        Some(vec!["provenance", "lint", "test", "check"])
-    );
-    assert!(
+    when:
+        let manifest = Manifest::parse(source);
+        let selection = "check".parse::<TaskName>().ok();
+        let plan = manifest
+            .ok()
+            .zip(selection)
+            .and_then(|(value, name)| value.plan(&[name], Platform::Linux).ok());
+    then:
+        plan.as_ref().map(names) == Some(vec!["provenance", "lint", "test", "check"]);
         plan.as_ref()
             .and_then(|value| value.tasks().last())
-            .is_some_and(|task| task.timeout().is_none())
-    );
+            .is_some_and(|task| task.timeout().is_none());
 }
 
-#[test]
-fn retains_the_skipped_platform_branch_without_its_private_dependencies() {
-    let source = r#"
+sprock::spec! {
+    "retains the skipped platform branch without its private dependencies";
+    given:
+        let source = r#"
 schema = 1
 
 [tasks.windows-setup]
@@ -65,56 +64,50 @@ platforms = ["linux", "macos"]
 [tasks.smoke]
 needs = ["unix", "windows"]
 "#;
-    let manifest = Manifest::parse(source);
-    let selection = "smoke".parse::<TaskName>().ok();
-    let plan = manifest
-        .ok()
-        .zip(selection)
-        .and_then(|(value, name)| value.plan(&[name], Platform::Macos).ok());
-    assert_eq!(
-        plan.as_ref().map(names),
-        Some(vec!["unix", "windows", "smoke"])
-    );
-    assert_eq!(
+    when:
+        let manifest = Manifest::parse(source);
+        let selection = "smoke".parse::<TaskName>().ok();
+        let plan = manifest
+            .ok()
+            .zip(selection)
+            .and_then(|(value, name)| value.plan(&[name], Platform::Macos).ok());
+    then:
+        plan.as_ref().map(names) == Some(vec!["unix", "windows", "smoke"]);
         plan.as_ref()
             .and_then(|value| value.tasks().get(1))
-            .map(super::PlannedTask::applicability),
-        Some(PlatformApplicability::Skipped)
-    );
+            .map(super::PlannedTask::applicability) == Some(PlatformApplicability::Skipped);
 }
 
-#[test]
-fn serializes_a_versioned_plan_without_environment_values() {
-    let source = r#"
+sprock::spec! {
+    "serializes a versioned plan without environment values";
+    given:
+        let source = r#"
 schema = 1
 
 [tasks.check]
 run = ["cargo", "test"]
 env = { TOKEN = "secret" }
 "#;
-    let manifest = Manifest::parse(source);
-    let selection = "check".parse::<TaskName>().ok();
-    let plan = manifest
-        .ok()
-        .zip(selection)
-        .and_then(|(value, name)| value.plan(&[name], Platform::Linux).ok());
-    let json = plan
-        .as_ref()
-        .and_then(|value| serde_json::to_string(value).ok());
-    assert!(
-        json.as_ref()
-            .is_some_and(|value| value.contains("\"schema\":1"))
-    );
-    assert!(
-        json.as_ref()
-            .is_some_and(|value| value.contains("\"TOKEN\""))
-    );
-    assert!(json.as_ref().is_some_and(|value| !value.contains("secret")));
+    when:
+        let manifest = Manifest::parse(source);
+        let selection = "check".parse::<TaskName>().ok();
+        let plan = manifest
+            .ok()
+            .zip(selection)
+            .and_then(|(value, name)| value.plan(&[name], Platform::Linux).ok());
+        let json = plan
+            .as_ref()
+            .and_then(|value| serde_json::to_string(value).ok());
+    then:
+        json.as_ref().is_some_and(|value| value.contains("\"schema\":1"));
+        json.as_ref().is_some_and(|value| value.contains("\"TOKEN\""));
+        json.as_ref().is_some_and(|value| !value.contains("secret"));
 }
 
-#[test]
-fn projects_default_and_task_timeout_precedence_only_onto_processes() {
-    let source = r#"
+sprock::spec! {
+    "projects default and task timeout precedence only onto processes";
+    given:
+        let source = r#"
 schema = 1
 [execution]
 default_timeout = "20m"
@@ -129,18 +122,20 @@ timeout = "30s"
 [tasks.check]
 needs = ["defaulted", "overridden"]
 "#;
-    let manifest = Manifest::parse(source);
-    let selection = "check".parse::<TaskName>().ok();
-    let plan = manifest
-        .ok()
-        .zip(selection)
-        .and_then(|(value, name)| value.plan(&[name], Platform::Linux).ok());
-    let timeouts = plan.as_ref().map(|value| {
-        value
-            .tasks()
-            .iter()
-            .map(|task| task.timeout().map(crate::DurationSpec::as_str))
-            .collect::<Vec<_>>()
-    });
-    assert_eq!(timeouts, Some(vec![Some("20m"), Some("30s"), None]));
+    when:
+        let manifest = Manifest::parse(source);
+        let selection = "check".parse::<TaskName>().ok();
+        let plan = manifest
+            .ok()
+            .zip(selection)
+            .and_then(|(value, name)| value.plan(&[name], Platform::Linux).ok());
+        let timeouts = plan.as_ref().map(|value| {
+            value
+                .tasks()
+                .iter()
+                .map(|task| task.timeout().map(crate::DurationSpec::as_str))
+                .collect::<Vec<_>>()
+        });
+    then:
+        timeouts == Some(vec![Some("20m"), Some("30s"), None]);
 }

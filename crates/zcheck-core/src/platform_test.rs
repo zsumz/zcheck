@@ -2,18 +2,20 @@
 
 use super::{Platform, from_target_flags};
 
-#[test]
-fn maps_only_the_three_supported_host_families() {
-    assert_eq!(
-        from_target_flags(true, false, false),
-        Some(Platform::Windows)
-    );
-    assert_eq!(from_target_flags(false, true, false), Some(Platform::Macos));
-    assert_eq!(from_target_flags(false, false, true), Some(Platform::Linux));
-    assert_eq!(from_target_flags(false, false, false), None);
+sprock::spec! {
+    "maps only the three supported host families";
+    expect:
+        from_target_flags(windows, macos, linux) == expected;
+    where:
+        windows | macos | linux || expected: Option<Platform>;
+        windows: true | false | false || Some(Platform::Windows);
+        macos: false | true | false || Some(Platform::Macos);
+        linux: false | false | true || Some(Platform::Linux);
+        unsupported: false | false | false || None;
 }
 
-#[test]
-fn recognizes_the_current_test_host() {
-    assert!(Platform::current().is_some());
+sprock::spec! {
+    "recognizes the current test host";
+    expect:
+        Platform::current().is_some();
 }

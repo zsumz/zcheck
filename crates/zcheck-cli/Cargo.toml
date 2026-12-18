@@ -30,6 +30,7 @@ nix.workspace = true
 win32job.workspace = true
 
 [dev-dependencies]
+sprock.workspace = true
 zcheck-testkit = { path = "../zcheck-testkit" }
 
 [lints]

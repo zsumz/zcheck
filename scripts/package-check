@@ -14,8 +14,25 @@ export CARGO_TARGET_DIR="$package_target"
 package_tmp=$(mktemp -d "${TMPDIR:-/tmp}/zcheck-package-check.XXXXXX")
 trap 'rm -rf -- "$package_tmp"' EXIT
 
+# The pinned Sprock candidate is not published to crates.io yet. Cargo rewrites
+# Git dev-dependencies to registry dependencies in normalized crate manifests.
+sprock_config="$package_tmp/sprock.toml"
+python3 - "$repo_root/Cargo.toml" "$sprock_config" <<'PY'
+import json
+from pathlib import Path
+import sys
+import tomllib
+
+dependency = tomllib.loads(Path(sys.argv[1]).read_text())["workspace"]["dependencies"]["sprock"]
+Path(sys.argv[2]).write_text(
+    "[patch.crates-io.sprock]\n"
+    f"git = {json.dumps(dependency['git'])}\n"
+    f"rev = {json.dumps(dependency['rev'])}\n"
+)
+PY
+
 for package in zcheck-core zcheck; do
-  package_args=(--package "$package" --allow-dirty --locked --offline)
+  package_args=(--package "$package" --allow-dirty --locked --offline --config "$sprock_config")
   if [[ "$package" == "zcheck-core" ]]; then
     cargo package "${package_args[@]}"
   else
@@ -56,6 +73,7 @@ cli="$package_tmp/zcheck-$version"
 archive_target="$package_tmp/target"
 core_patch="patch.crates-io.zcheck-core.path = '$core'"
 
-cargo test --manifest-path "$core/Cargo.toml" --locked --offline --target-dir "$archive_target"
+cargo test --manifest-path "$core/Cargo.toml" --locked --offline --target-dir "$archive_target" \
+  --config "$sprock_config"
 cargo test --manifest-path "$cli/Cargo.toml" --locked --offline \
-  --target-dir "$archive_target" --config "$core_patch"
+  --target-dir "$archive_target" --config "$core_patch" --config "$sprock_config"

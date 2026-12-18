@@ -8,7 +8,7 @@ runs:
       run: >-
         cargo install
         --git https://github.com/zsumz/zrail.git
-        --rev 0392168aedc32f493a53e7d954684e201c882c3c
+        --rev 5ce75609bbb78f3e33ddc47a8b6c79e8a8d1ae21
         --locked
         zrail
 

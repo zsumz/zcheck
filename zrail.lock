@@ -2,7 +2,7 @@
 schema = 1
 semantics = 2
 producer = "0.0.2"
-contract_sha256 = "e866b7dbaabaa5ecf5d97e367a92867bfd19adf6ecf996d2034459f45845c102"
+contract_sha256 = "80707327ae96479e5e3ad7796c81529ec3d98f12bb71f46a53ed3363ca495405"
 ratchet = []
 
 [[package]]
@@ -90,6 +90,21 @@ kind = "registry"
 requirement = "0.4.4"
 
 [[package.dependency]]
+alias = "sprock"
+name = "sprock"
+crate_root = "sprock"
+kind = "development"
+scope = "external"
+optional = false
+default_features = true
+
+[package.dependency.source]
+kind = "git"
+repository = "https://github.com/zsumz/sprock.git"
+rev = "c22b227953d5803118fdd60104b6be90dd781d82"
+requirement = "=1.0.0"
+
+[[package.dependency]]
 alias = "win32job"
 name = "win32job"
 crate_root = "win32job"
@@ -161,6 +176,21 @@ kind = "registry"
 requirement = "1.0.151"
 
 [[package.dependency]]
+alias = "sprock"
+name = "sprock"
+crate_root = "sprock"
+kind = "development"
+scope = "external"
+optional = false
+default_features = true
+
+[package.dependency.source]
+kind = "git"
+repository = "https://github.com/zsumz/sprock.git"
+rev = "c22b227953d5803118fdd60104b6be90dd781d82"
+requirement = "=1.0.0"
+
+[[package.dependency]]
 alias = "toml"
 name = "toml"
 crate_root = "toml"
@@ -175,6 +205,34 @@ requirement = "0.9.12"
 
 [[package]]
 name = "zcheck-testkit"
+
+[[package.dependency]]
+alias = "serde_json"
+name = "serde_json"
+crate_root = "serde_json"
+kind = "development"
+scope = "external"
+optional = false
+default_features = true
+
+[package.dependency.source]
+kind = "registry"
+requirement = "1.0.151"
+
+[[package.dependency]]
+alias = "sprock"
+name = "sprock"
+crate_root = "sprock"
+kind = "development"
+scope = "external"
+optional = false
+default_features = true
+
+[package.dependency.source]
+kind = "git"
+repository = "https://github.com/zsumz/sprock.git"
+rev = "c22b227953d5803118fdd60104b6be90dd781d82"
+requirement = "=1.0.0"
 
 [[package.dependency]]
 alias = "zcheck-core"
@@ -201,12 +259,12 @@ sha256 = "e260d0845a1d394b10c7b1dea7c54de8683a4d5010c2ce07a8423b58c52671de"
 
 [[gate.input]]
 path = ".github/actions/setup-zrail/action.yml"
-sha256 = "6bf4373888eac85502f326c20018cb260ed5804fefdfa40e0e4474a5c0d53c21"
+sha256 = "c89565eb963b31e7240b5ae9c270a7b4c36afc28d42eae3072f2db3dcc0e4b7f"
 
 [[gate]]
 name = "check"
 path = "zcheck.toml"
-sha256 = "dfc8bb437b5a5ce56eee65773366bd2b0181d2a2532242d556954f2a8852bc98"
+sha256 = "b2852cd1b26669511dc09e651f574674b499732e81d2e3f3ae797b606d727f06"
 
 [[gate.input]]
 path = ".github/actions/setup-zcheck/action.yml"
@@ -217,8 +275,8 @@ path = ".github/actions/setup-zcheck/install.py"
 sha256 = "0f0b47335e157ba14bcb08d31d9ddf7039a21fe82b8cee6d50ec1a2750add1dd"
 
 [[gate.input]]
-path = ".github/actions/setup-zcheck/test_install.py"
-sha256 = "b59044128bc556366bf8430d92b21e20670f744046cfb1cac4e46b1efc34553f"
+path = ".github/actions/setup-zcheck/installation_fixture.py"
+sha256 = "2e3832969e8523cc1c14a1689d50723a7328e7c76221041ca6f3fe3ace5efad1"
 
 [[gate.input]]
 path = ".gitignore"
@@ -226,7 +284,7 @@ sha256 = "2d19ff967d9f1b4cd54bd289a897c7a9a3308df6a26f27e9925d69a022dd6797"
 
 [[gate.input]]
 path = "Cargo.toml"
-sha256 = "8874a66c0a6ddadce45384d5035b33611b685afc1fedabded0ebbf5d1cba4434"
+sha256 = "1d50fa7f02f5772a84de0599d9058cad8b5c13d552edd7f40b79865cd49afc00"
 
 [[gate.input]]
 path = "clippy.toml"
@@ -234,11 +292,11 @@ sha256 = "bd7737a6eab098e1e73a056a576dfe7739bd9997ae4b6c04a932369b0dee491c"
 
 [[gate.input]]
 path = "crates/zcheck-cli/Cargo.toml"
-sha256 = "43de4016224a7fe645891d8821cf5e54e53e14372a343726aa62bda52cc7b9ff"
+sha256 = "960e62a2a690b7d223dc02e42a000e1ebce8c0f36690fc42d62209e40ad05a1b"
 
 [[gate.input]]
 path = "crates/zcheck-core/Cargo.toml"
-sha256 = "c79589f34530dc66d517dd195ed6a175fdb4b2b9a05c4e4dc59b25bc10ea6da3"
+sha256 = "4fe98d59738a2519f5ee3b282c6f6a1e767ac19c2367503151a08f7bf21e23d9"
 
 [[gate.input]]
 path = "crates/zcheck-core/contracts/schema-1/manifest.toml"
@@ -254,7 +312,11 @@ sha256 = "65c81d68c31a830b0b9692e0f527915d214dc882f0c52435af7f5dcbdc516ead"
 
 [[gate.input]]
 path = "crates/zcheck-testkit/Cargo.toml"
-sha256 = "03005e0679280697db9ef52374f6fb7862693fc9074125a586330afe85af83e4"
+sha256 = "48bc5146916376092187af23473d103cf1a9da49c9efa465b2a2ad267062b9a2"
+
+[[gate.input]]
+path = "crates/zcheck-testkit/tests/setup_action.rs"
+sha256 = "fa43a494f910c1a10bb93c92a436e55221097efc92f65a9d47bad2c4ff6e7062"
 
 [[gate.input]]
 path = "docs/schema-1.md"
@@ -270,11 +332,11 @@ sha256 = "45e07033c8cd89ed400ee4e96ec608e338e89822233abd6e56c85040ece66520"
 
 [[gate.input]]
 path = "scripts/package-check"
-sha256 = "74da629d77c1793cb179b7ba26d75eb2376d19c4a63fef5734d20a78a6102827"
+sha256 = "e681ada2b322591df8e36c20c0e293d3a00e42a44fc54d8bf45be436c2f1ff3f"
 
 [[gate.input]]
 path = "scripts/structure-check"
-sha256 = "86ac22c9fe0aa93527c45cdc2e06c56e74c2c991c05f549512735c313c0a317d"
+sha256 = "456706cafe21996a843eac3173924923e0c75201e0e349bfc71e0698f503393e"
 
 [[gate]]
 name = "ci"
@@ -287,7 +349,7 @@ sha256 = "e260d0845a1d394b10c7b1dea7c54de8683a4d5010c2ce07a8423b58c52671de"
 
 [[gate.input]]
 path = ".github/actions/setup-zrail/action.yml"
-sha256 = "6bf4373888eac85502f326c20018cb260ed5804fefdfa40e0e4474a5c0d53c21"
+sha256 = "c89565eb963b31e7240b5ae9c270a7b4c36afc28d42eae3072f2db3dcc0e4b7f"
 
 [[gate]]
 name = "release"
@@ -300,7 +362,7 @@ sha256 = "e260d0845a1d394b10c7b1dea7c54de8683a4d5010c2ce07a8423b58c52671de"
 
 [[gate.input]]
 path = ".github/actions/setup-zrail/action.yml"
-sha256 = "6bf4373888eac85502f326c20018cb260ed5804fefdfa40e0e4474a5c0d53c21"
+sha256 = "c89565eb963b31e7240b5ae9c270a7b4c36afc28d42eae3072f2db3dcc0e4b7f"
 
 [[gate.input]]
 path = "CHANGELOG.md"
@@ -308,7 +370,7 @@ sha256 = "9ccccc276f283917f10f3313e7b423d105fae866e40e47af358b585e6527d142"
 
 [[gate.input]]
 path = "Cargo.toml"
-sha256 = "8874a66c0a6ddadce45384d5035b33611b685afc1fedabded0ebbf5d1cba4434"
+sha256 = "1d50fa7f02f5772a84de0599d9058cad8b5c13d552edd7f40b79865cd49afc00"
 
 [[gate.input]]
 path = "LICENSE"
@@ -316,7 +378,7 @@ sha256 = "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
 
 [[gate.input]]
 path = "README.md"
-sha256 = "99ef22b6db70c2ff8a1161d8409266daaace1215ed36e98ccd2ce35480038649"
+sha256 = "1c0c2830ec601f2fb3850500ff572869d64259451eebe585cf72bd740e69d383"
 
 [[gate.input]]
 path = "scripts/package-release.py"

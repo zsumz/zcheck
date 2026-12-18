@@ -31,16 +31,18 @@ tools = ["git"]
 [tasks.setup-action-contracts-unix]
 description = "Test the exact-release setup action with the Unix Python command."
 platforms = ["linux", "macos"]
-run = ["python3", "-m", "unittest", "discover", "-s", ".github/actions/setup-zcheck", "-p", "test_*.py"]
-tools = ["python3"]
-inputs = [".github/actions/setup-zcheck/action.yml", ".github/actions/setup-zcheck/install.py", ".github/actions/setup-zcheck/test_install.py"]
+run = ["cargo", "test", "--locked", "--offline", "-p", "zcheck-testkit", "--test", "setup_action"]
+tools = ["cargo", "python3"]
+resources = ["cargo-target"]
+inputs = [".github/actions/setup-zcheck/action.yml", ".github/actions/setup-zcheck/install.py", ".github/actions/setup-zcheck/installation_fixture.py", "crates/zcheck-testkit/tests/setup_action.rs"]
 
 [tasks.setup-action-contracts-windows]
 description = "Test the exact-release setup action with the Windows Python command."
 platforms = ["windows"]
-run = ["python", "-m", "unittest", "discover", "-s", ".github/actions/setup-zcheck", "-p", "test_*.py"]
-tools = ["python"]
-inputs = [".github/actions/setup-zcheck/action.yml", ".github/actions/setup-zcheck/install.py", ".github/actions/setup-zcheck/test_install.py"]
+run = ["cargo", "test", "--locked", "--offline", "-p", "zcheck-testkit", "--test", "setup_action"]
+tools = ["cargo", "python"]
+resources = ["cargo-target"]
+inputs = [".github/actions/setup-zcheck/action.yml", ".github/actions/setup-zcheck/install.py", ".github/actions/setup-zcheck/installation_fixture.py", "crates/zcheck-testkit/tests/setup_action.rs"]
 
 [tasks.setup-action-contracts]
 description = "Test exact-release setup action selection, verification, and extraction."
@@ -74,7 +76,7 @@ description = "Validate formatting, lints, and documentation."
 needs = ["format", "clippy", "docs"]
 
 [tasks.test]
-description = "Run the complete Rust workspace test suite."
+description = "Run the complete Sprock workspace test suite."
 run = ["cargo", "test", "--locked", "--workspace", "--all-features", "--offline"]
 tools = ["cargo"]
 resources = ["cargo-target"]
@@ -87,7 +89,7 @@ needs = ["test"]
 [tasks.package-contracts]
 description = "Verify packaged core and CLI crates from extracted sources."
 run = ["scripts/package-check"]
-tools = ["cargo", "tar"]
+tools = ["cargo", "tar", "python3"]
 resources = ["cargo-target"]
 inputs = ["crates/zcheck-core/contracts/schema-1/manifest.toml", "crates/zcheck-core/contracts/schema-1/plan-linux.json", "crates/zcheck-core/contracts/schema-1/receipt.json"]
 

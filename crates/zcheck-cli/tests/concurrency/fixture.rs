@@ -11,23 +11,26 @@ use super::{DELAY, EVENTS, MARKER, ROLE, TASK};
 
 pub(super) const TEST_NAME: &str = "fixture::concurrency_fixture";
 
-#[test]
-fn concurrency_fixture() {
-    let Some(role) = env::var(ROLE).ok() else {
-        return;
-    };
-    let task = env::var(TASK).unwrap_or_default();
-    event("start", &task);
-    if let Some(marker) = env::var_os(MARKER) {
-        assert!(fs::write(marker, &task).is_ok());
-    }
-    let delay = env::var(DELAY)
-        .ok()
-        .and_then(|value| value.parse::<u64>().ok())
-        .unwrap_or_default();
-    thread::sleep(Duration::from_millis(delay));
-    event("end", &task);
-    assert_eq!(role, "work", "intentional scheduler fixture failure");
+sprock::spec! {
+    "concurrency fixture";
+    given:
+        let role = env::var(ROLE).ok();
+    when:
+        if role.is_some() {
+            let task = env::var(TASK).unwrap_or_default();
+            event("start", &task);
+            if let Some(marker) = env::var_os(MARKER) {
+                assert!(fs::write(marker, &task).is_ok());
+            }
+            let delay = env::var(DELAY)
+                .ok()
+                .and_then(|value| value.parse::<u64>().ok())
+                .unwrap_or_default();
+            thread::sleep(Duration::from_millis(delay));
+            event("end", &task);
+        }
+    then: "intentional scheduler fixture failure";
+        role.as_deref().is_none_or(|role| role == "work");
 }
 
 fn event(kind: &str, task: &str) {

@@ -13,7 +13,7 @@ symlinks = "inside"
 name = "check"
 kind = "local"
 path = "zcheck.toml"
-inputs = ["scripts/structure-check", "scripts/package-check", ".github/actions/setup-zcheck/action.yml", ".github/actions/setup-zcheck/install.py", ".github/actions/setup-zcheck/test_install.py", "rust-toolchain.toml", "rustfmt.toml", "clippy.toml", ".gitignore", "Cargo.toml", "crates/zcheck-cli/Cargo.toml", "crates/zcheck-core/Cargo.toml", "crates/zcheck-testkit/Cargo.toml", "docs/schema-1.md", "crates/zcheck-core/contracts/schema-1/manifest.toml", "crates/zcheck-core/contracts/schema-1/plan-linux.json", "crates/zcheck-core/contracts/schema-1/receipt.json"]
+inputs = ["scripts/structure-check", "scripts/package-check", ".github/actions/setup-zcheck/action.yml", ".github/actions/setup-zcheck/install.py", ".github/actions/setup-zcheck/installation_fixture.py", "crates/zcheck-testkit/tests/setup_action.rs", "rust-toolchain.toml", "rustfmt.toml", "clippy.toml", ".gitignore", "Cargo.toml", "crates/zcheck-cli/Cargo.toml", "crates/zcheck-core/Cargo.toml", "crates/zcheck-testkit/Cargo.toml", "docs/schema-1.md", "crates/zcheck-core/contracts/schema-1/manifest.toml", "crates/zcheck-core/contracts/schema-1/plan-linux.json", "crates/zcheck-core/contracts/schema-1/receipt.json"]
 reason = "The repository's canonical local qualification graph and substantive leaf programs."
 
 [[gate]]
@@ -273,6 +273,16 @@ kind = "registry"
 requirement = "0.9.12"
 
 [[dependencies.crate_root]]
+package = "sprock"
+root = "sprock"
+reason = "Workspace tests use the Sprock specification test framework."
+[dependencies.crate_root.source]
+kind = "git"
+repository = "https://github.com/zsumz/sprock.git"
+rev = "c22b227953d5803118fdd60104b6be90dd781d82"
+requirement = "=1.0.0"
+
+[[dependencies.crate_root]]
 package = "win32job"
 root = "win32job"
 reason = "Windows task-tree liveness uses a reviewed safe Job Object observer."
@@ -285,6 +295,17 @@ module_docs = "required"
 facades = "declarative"
 entrypoints = "declarative"
 tests = "sibling"
+
+[[source.rust.item_macros]]
+name = "sprock::spec"
+within = ["crates/**/*_test.rs", "crates/**/tests/**"]
+binding = "exact"
+reason = "Reviewed Sprock specifications generate native test harness items in test source."
+[source.rust.item_macros.source]
+kind = "git"
+repository = "https://github.com/zsumz/sprock.git"
+rev = "c22b227953d5803118fdd60104b6be90dd781d82"
+requirement = "=1.0.0"
 
 [source.rust.macros]
 mode = "deny-unreviewed"
@@ -371,6 +392,15 @@ kind = "registry"
 requirement = "1.0.229"
 
 [[source.rust.macros.allow]]
+name = "sprock::spec"
+reason = "Sprock specifications expose native test identities, behavior phases, and independent data rows."
+[source.rust.macros.allow.source]
+kind = "git"
+repository = "https://github.com/zsumz/sprock.git"
+rev = "c22b227953d5803118fdd60104b6be90dd781d82"
+requirement = "=1.0.0"
+
+[[source.rust.macros.allow]]
 name = "vec"
 reason = "Plans and tests use Rust's standard vector construction expansion."
 
@@ -421,7 +451,7 @@ may_depend_on = ["model"]
 reason = "Cross-repository fixtures judge the model without entering the product graph."
 
 [layer.dependencies]
-external = "none"
+external = "locked"
 
 [[dependency]]
 name = "core-remains-execution-free"
@@ -474,6 +504,7 @@ allow = [
   "crates/zcheck-testkit/tests/fixtures.rs",
   "crates/zcheck-testkit/tests/release_packaging.rs",
   "crates/zcheck-testkit/tests/release_workflow.rs",
+  "crates/zcheck-testkit/tests/setup_action.rs",
 ]
 reason = "Repository discovery, evidence capture, artifact persistence, Linux process-tree liveness, and isolated or release-contract fixtures own filesystem access."
 
@@ -491,6 +522,7 @@ allow = [
   "crates/zcheck-cli/tests/process_control/fixture.rs",
   "crates/zcheck-testkit/src/repository.rs",
   "crates/zcheck-testkit/tests/release_packaging.rs",
+  "crates/zcheck-testkit/tests/setup_action.rs",
 ]
 reason = "Task execution and Git evidence capture own child processes; tests own isolated proof and release-helper processes."
 
@@ -508,5 +540,6 @@ allow = [
   "crates/zcheck-cli/tests/process_control/fixture.rs",
   "crates/zcheck-testkit/src/repository.rs",
   "crates/zcheck-testkit/tests/release_packaging.rs",
+  "crates/zcheck-testkit/tests/setup_action.rs",
 ]
 reason = "Process construction is confined to task execution, Git evidence capture, and isolated or release-contract test boundaries."

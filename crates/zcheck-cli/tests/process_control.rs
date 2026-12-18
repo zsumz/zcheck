@@ -74,157 +74,145 @@ fn wait_until(timeout: Duration, predicate: impl Fn() -> bool) -> bool {
     predicate()
 }
 
-#[test]
-fn large_stdout_and_stderr_stream_without_deadlock_or_memory_buffering() {
-    let placeholder = Path::new("unused");
-    let manifest = manifest("large-output", "10s", placeholder);
-    let fixture = RepositoryFixture::new(&manifest);
-    let output = fixture
-        .command(binary())
-        .args(["run", "--format", "json"])
-        .output();
-    assert!(output.as_ref().is_ok_and(|value| value.status.success()));
-    let receipt = output.as_ref().ok().and_then(parse);
-    let log = receipt
-        .as_ref()
-        .and_then(|value| task(value, "task"))
-        .and_then(|value| value["log"].as_str())
-        .map(PathBuf::from);
-    assert!(
+sprock::spec! {
+    "large stdout and stderr stream without deadlock or memory buffering";
+    given:
+        let placeholder = Path::new("unused");
+        let manifest = manifest("large-output", "10s", placeholder);
+        let fixture = RepositoryFixture::new(&manifest);
+    when:
+        let output = fixture
+            .command(binary())
+            .args(["run", "--format", "json"])
+            .output();
+    then:
+        output.as_ref().is_ok_and(|value| value.status.success());
+        let receipt = output.as_ref().ok().and_then(parse);
+        let log = receipt
+            .as_ref()
+            .and_then(|value| task(value, "task"))
+            .and_then(|value| value["log"].as_str())
+            .map(PathBuf::from);
         log.as_ref()
             .and_then(|path| fs::metadata(path).ok())
-            .is_some_and(|metadata| metadata.len() > 4 * 1024 * 1024)
-    );
+            .is_some_and(|metadata| metadata.len() > 4 * 1024 * 1024);
 }
 
 #[cfg(unix)]
-#[test]
-fn timeout_allows_graceful_process_group_exit_before_forcing() {
-    let manifest = manifest("graceful", "500ms", Path::new("unused"));
-    let fixture = RepositoryFixture::new(&manifest);
-    let output = fixture
-        .command(binary())
-        .args(["run", "--format", "json"])
-        .output();
-    assert_eq!(
-        output.as_ref().ok().and_then(|value| value.status.code()),
-        Some(1)
-    );
-    let receipt = output.as_ref().ok().and_then(parse);
-    let result = receipt.as_ref().and_then(|value| task(value, "task"));
-    assert_eq!(
-        result.and_then(|value| value["termination"]["reason"].as_str()),
-        Some("timeout")
-    );
-    assert_eq!(
-        result.and_then(|value| value["termination"]["forced"].as_bool()),
-        Some(false)
-    );
+sprock::spec! {
+    "timeout allows graceful process group exit before forcing";
+    given:
+        let manifest = manifest("graceful", "500ms", Path::new("unused"));
+        let fixture = RepositoryFixture::new(&manifest);
+    when:
+        let output = fixture
+            .command(binary())
+            .args(["run", "--format", "json"])
+            .output();
+    then:
+        output.as_ref().ok().and_then(|value| value.status.code()) == Some(1);
+        let receipt = output.as_ref().ok().and_then(parse);
+        let result = receipt.as_ref().and_then(|value| task(value, "task"));
+        result.and_then(|value| value["termination"]["reason"].as_str()) == Some("timeout");
+        result.and_then(|value| value["termination"]["forced"].as_bool()) == Some(false);
 }
 
-#[test]
-fn timeout_force_kills_the_complete_process_tree() {
-    let fixture = RepositoryFixture::new(
-        "schema = 1\n[execution]\nrepository_state = \"ignore\"\n[tasks.task]\nrun = [\"git\", \"--version\"]\n",
-    );
-    let heartbeat = fixture.cache().join("timeout-heartbeat");
-    let manifest = manifest("orphan-parent", "1500ms", &heartbeat);
-    assert!(fixture.write_repository_file("zcheck.toml", &manifest));
-    let output = fixture
-        .command(binary())
-        .args(["run", "--format", "json"])
-        .output();
-    assert_eq!(
-        output.as_ref().ok().and_then(|value| value.status.code()),
-        Some(1)
-    );
-    let receipt = output.as_ref().ok().and_then(parse);
-    let result = receipt.as_ref().and_then(|value| task(value, "task"));
-    assert_eq!(
-        result.and_then(|value| value["termination"]["reason"].as_str()),
-        Some("timeout")
-    );
-    assert_eq!(
-        result.and_then(|value| value["termination"]["forced"].as_bool()),
-        Some(true)
-    );
-    assert!(wait_until(Duration::from_secs(1), || heartbeat.is_file()));
-    let before = fs::read_to_string(&heartbeat).ok();
-    thread::sleep(Duration::from_millis(150));
-    assert_eq!(before, fs::read_to_string(&heartbeat).ok());
+sprock::spec! {
+    "timeout force kills the complete process tree";
+    given:
+        let fixture = RepositoryFixture::new(
+            "schema = 1\n[execution]\nrepository_state = \"ignore\"\n[tasks.task]\nrun = [\"git\", \"--version\"]\n",
+        );
+        let heartbeat = fixture.cache().join("timeout-heartbeat");
+        let manifest = manifest("orphan-parent", "1500ms", &heartbeat);
+        assert!(fixture.write_repository_file("zcheck.toml", &manifest));
+    when:
+        let output = fixture
+            .command(binary())
+            .args(["run", "--format", "json"])
+            .output();
+    then:
+        output.as_ref().ok().and_then(|value| value.status.code()) == Some(1);
+        let receipt = output.as_ref().ok().and_then(parse);
+        let result = receipt.as_ref().and_then(|value| task(value, "task"));
+        result.and_then(|value| value["termination"]["reason"].as_str()) == Some("timeout");
+        result.and_then(|value| value["termination"]["forced"].as_bool()) == Some(true);
+        wait_until(Duration::from_secs(1), || heartbeat.is_file());
+        let before = fs::read_to_string(&heartbeat).ok();
+    when:
+        thread::sleep(Duration::from_millis(150));
+    then:
+        before == fs::read_to_string(&heartbeat).ok();
 }
 
 #[cfg(unix)]
-#[test]
-fn ctrl_c_cancels_the_tree_and_every_unscheduled_task_with_exit_130() {
-    let helper = fixture_binary();
-    let fixture = RepositoryFixture::new(
-        "schema = 1\n[execution]\nrepository_state = \"ignore\"\n[tasks.task]\nrun = [\"git\", \"--version\"]\n",
-    );
-    let first_heartbeat = fixture.cache().join("interrupt-heartbeat-one");
-    let second_heartbeat = fixture.cache().join("interrupt-heartbeat-two");
-    let later = fixture.cache().join("later-marker");
-    assert!(fixture.write_repository_file(
-        "zcheck.toml",
-        &interrupt_manifest(&helper, &first_heartbeat, &second_heartbeat, &later)
-    ));
-    let mut command = fixture.command(binary());
-    command
-        .args(["run", "--format", "json"])
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped());
-    let child = command.spawn();
-    assert!(child.is_ok());
-    let Some(child) = child.ok() else {
-        return;
-    };
-    assert!(wait_until(Duration::from_secs(5), || {
-        first_heartbeat.is_file() && second_heartbeat.is_file()
-    }));
-    assert!(child.signal(Signal::SIGINT).is_ok());
-    let output = child.wait_with_output();
-    assert_eq!(
-        output.as_ref().ok().and_then(|value| value.status.code()),
-        Some(130)
-    );
-    let receipt = output.as_ref().ok().and_then(parse);
-    assert!(
+sprock::spec! {
+    "ctrl c cancels the tree and every unscheduled task with exit 130";
+    given:
+        let helper = fixture_binary();
+        let fixture = RepositoryFixture::new(
+            "schema = 1\n[execution]\nrepository_state = \"ignore\"\n[tasks.task]\nrun = [\"git\", \"--version\"]\n",
+        );
+        let first_heartbeat = fixture.cache().join("interrupt-heartbeat-one");
+        let second_heartbeat = fixture.cache().join("interrupt-heartbeat-two");
+        let later = fixture.cache().join("later-marker");
+        assert!(fixture.write_repository_file(
+            "zcheck.toml",
+            &interrupt_manifest(&helper, &first_heartbeat, &second_heartbeat, &later)
+        ));
+        let mut command = fixture.command(binary());
+        command
+            .args(["run", "--format", "json"])
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+    when:
+        let child = command.spawn();
+    then:
+        child.is_ok();
+        wait_until(Duration::from_secs(5), || {
+            first_heartbeat.is_file() && second_heartbeat.is_file()
+        });
+    when:
+        let output = child.and_then(|child| {
+            assert!(child.signal(Signal::SIGINT).is_ok());
+            child.wait_with_output()
+        });
+    then:
+        output.as_ref().ok().and_then(|value| value.status.code()) == Some(130);
+        let receipt = output.as_ref().ok().and_then(parse);
         receipt
             .as_ref()
             .and_then(|value| value["receipt"].as_str())
-            .is_some_and(|path| Path::new(path).is_file())
-    );
-    for name in ["running-one", "running-two", "later", "check"] {
-        assert_eq!(
+            .is_some_and(|path| Path::new(path).is_file());
+        ["running-one", "running-two", "later", "check"]
+            .into_iter()
+            .all(|name| {
+                receipt
+                    .as_ref()
+                    .and_then(|value| task(value, name))
+                    .and_then(|value| value["status"].as_str())
+                    == Some("cancelled")
+            });
+        ["running-one", "running-two"].into_iter().all(|name| {
             receipt
                 .as_ref()
                 .and_then(|value| task(value, name))
-                .and_then(|value| value["status"].as_str()),
-            Some("cancelled")
-        );
-    }
-    for name in ["running-one", "running-two"] {
-        assert_eq!(
-            receipt
-                .as_ref()
-                .and_then(|value| task(value, name))
-                .and_then(|value| value["termination"]["reason"].as_str()),
-            Some("interrupted")
-        );
-    }
-    assert!(!later.exists());
-    let before = [
-        fs::read_to_string(&first_heartbeat).ok(),
-        fs::read_to_string(&second_heartbeat).ok(),
-    ];
-    thread::sleep(Duration::from_millis(150));
-    assert_eq!(
-        before,
-        [
+                .and_then(|value| value["termination"]["reason"].as_str())
+                == Some("interrupted")
+        });
+        !later.exists();
+        let before = [
             fs::read_to_string(&first_heartbeat).ok(),
             fs::read_to_string(&second_heartbeat).ok(),
-        ]
-    );
+        ];
+    when:
+        thread::sleep(Duration::from_millis(150));
+    then:
+        before
+            == [
+                fs::read_to_string(&first_heartbeat).ok(),
+                fs::read_to_string(&second_heartbeat).ok(),
+            ];
 }
 
 #[cfg(unix)]

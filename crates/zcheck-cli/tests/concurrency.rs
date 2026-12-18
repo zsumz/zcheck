@@ -77,204 +77,202 @@ fn maximum_active(events: &[(String, String)], selected: &[&str]) -> usize {
     maximum
 }
 
-#[test]
-fn jobs_override_bounds_parallelism_and_receipts_stay_in_plan_order() {
-    let fixture = RepositoryFixture::new("schema = 1\n[tasks.check]\nrun = [\"git\"]\n");
-    let event_path = fixture.cache().join("jobs-events");
-    let manifest = format!(
-        "schema = 1\ndefault = \"check\"\n[execution]\njobs = 1\nrepository_state = \"ignore\"\n[tasks.a]\n{}[tasks.b]\n{}[tasks.c]\n{}[tasks.d]\n{}[tasks.check]\nneeds = [\"a\", \"b\", \"c\", \"d\"]\n",
-        executable("a", "work", 200, &event_path),
-        executable("b", "work", 200, &event_path),
-        executable("c", "work", 200, &event_path),
-        executable("d", "work", 200, &event_path),
-    );
-    assert!(fixture.write_repository_file("zcheck.toml", &manifest));
-    let output = fixture
-        .command(binary())
-        .args(["run", "--jobs", "2", "--format", "json"])
-        .output();
-    assert!(output.as_ref().is_ok_and(|value| value.status.success()));
-    assert!(output.as_ref().is_ok_and(|value| value.stderr.is_empty()));
-    let observed = events(&event_path);
-    assert_eq!(maximum_active(&observed, &["a", "b", "c", "d"]), 2);
-    let receipt = output.as_ref().ok().and_then(parse);
-    let names = receipt.as_ref().and_then(|value| {
-        value["tasks"].as_array().map(|tasks| {
-            tasks
-                .iter()
-                .filter_map(|task| task["name"].as_str())
-                .collect::<Vec<_>>()
-        })
-    });
-    assert_eq!(names, Some(vec!["a", "b", "c", "d", "check"]));
+sprock::spec! {
+    "jobs override bounds parallelism and receipts stay in plan order";
+    given:
+        let fixture = RepositoryFixture::new("schema = 1\n[tasks.check]\nrun = [\"git\"]\n");
+        let event_path = fixture.cache().join("jobs-events");
+        let manifest = format!(
+            "schema = 1\ndefault = \"check\"\n[execution]\njobs = 1\nrepository_state = \"ignore\"\n[tasks.a]\n{}[tasks.b]\n{}[tasks.c]\n{}[tasks.d]\n{}[tasks.check]\nneeds = [\"a\", \"b\", \"c\", \"d\"]\n",
+            executable("a", "work", 200, &event_path),
+            executable("b", "work", 200, &event_path),
+            executable("c", "work", 200, &event_path),
+            executable("d", "work", 200, &event_path),
+        );
+        assert!(fixture.write_repository_file("zcheck.toml", &manifest));
+    when:
+        let output = fixture
+            .command(binary())
+            .args(["run", "--jobs", "2", "--format", "json"])
+            .output();
+    then:
+        output.as_ref().is_ok_and(|value| value.status.success());
+        output.as_ref().is_ok_and(|value| value.stderr.is_empty());
+        let observed = events(&event_path);
+        maximum_active(&observed, &["a", "b", "c", "d"]) == 2;
+        let receipt = output.as_ref().ok().and_then(parse);
+        let names = receipt.as_ref().and_then(|value| {
+            value["tasks"].as_array().map(|tasks| {
+                tasks
+                    .iter()
+                    .filter_map(|task| task["name"].as_str())
+                    .collect::<Vec<_>>()
+            })
+        });
+        names == Some(vec!["a", "b", "c", "d", "check"]);
 }
 
-#[test]
-fn resources_are_exclusive_without_blocking_unrelated_work() {
-    let fixture = RepositoryFixture::new("schema = 1\n[tasks.check]\nrun = [\"git\"]\n");
-    let event_path = fixture.cache().join("resource-events");
-    let manifest = format!(
-        "schema = 1\ndefault = \"check\"\n[execution]\njobs = 3\nrepository_state = \"ignore\"\n[tasks.a]\n{}resources = [\"shared\"]\n[tasks.b]\n{}resources = [\"shared\"]\n[tasks.c]\n{}[tasks.check]\nneeds = [\"a\", \"b\", \"c\"]\n",
-        executable("a", "work", 250, &event_path),
-        executable("b", "work", 250, &event_path),
-        executable("c", "work", 700, &event_path),
-    );
-    assert!(fixture.write_repository_file("zcheck.toml", &manifest));
-    let output = fixture
-        .command(binary())
-        .args(["run", "--format", "json"])
-        .output();
-    assert!(output.as_ref().is_ok_and(|value| value.status.success()));
-    let observed = events(&event_path);
-    assert_eq!(maximum_active(&observed, &["a", "b"]), 1);
-    assert_eq!(maximum_active(&observed, &["a", "b", "c"]), 2);
-    let shared_starts = observed
-        .iter()
-        .filter(|(event, task)| event == "start" && matches!(task.as_str(), "a" | "b"))
-        .map(|(_, task)| task.as_str())
-        .collect::<Vec<_>>();
-    assert_eq!(shared_starts, ["a", "b"]);
-}
-
-#[test]
-fn executable_descendants_wait_for_every_dependency() {
-    let fixture = RepositoryFixture::new("schema = 1\n[tasks.check]\nrun = [\"git\"]\n");
-    let event_path = fixture.cache().join("dependency-events");
-    let manifest = format!(
-        "schema = 1\ndefault = \"check\"\n[execution]\njobs = 3\nrepository_state = \"ignore\"\n[tasks.a]\n{}[tasks.b]\n{}[tasks.child]\n{}needs = [\"a\", \"b\"]\n[tasks.check]\nneeds = [\"child\"]\n",
-        executable("a", "work", 150, &event_path),
-        executable("b", "work", 300, &event_path),
-        executable("child", "work", 10, &event_path),
-    );
-    assert!(fixture.write_repository_file("zcheck.toml", &manifest));
-    let output = fixture.command(binary()).arg("run").output();
-    assert!(output.as_ref().is_ok_and(|value| value.status.success()));
-    let observed = events(&event_path);
-    let child_start = observed
-        .iter()
-        .position(|event| event == &("start".to_owned(), "child".to_owned()));
-    for dependency in ["a", "b"] {
-        let end = observed
+sprock::spec! {
+    "resources are exclusive without blocking unrelated work";
+    given:
+        let fixture = RepositoryFixture::new("schema = 1\n[tasks.check]\nrun = [\"git\"]\n");
+        let event_path = fixture.cache().join("resource-events");
+        let manifest = format!(
+            "schema = 1\ndefault = \"check\"\n[execution]\njobs = 3\nrepository_state = \"ignore\"\n[tasks.a]\n{}resources = [\"shared\"]\n[tasks.b]\n{}resources = [\"shared\"]\n[tasks.c]\n{}[tasks.check]\nneeds = [\"a\", \"b\", \"c\"]\n",
+            executable("a", "work", 250, &event_path),
+            executable("b", "work", 250, &event_path),
+            executable("c", "work", 700, &event_path),
+        );
+        assert!(fixture.write_repository_file("zcheck.toml", &manifest));
+    when:
+        let output = fixture
+            .command(binary())
+            .args(["run", "--format", "json"])
+            .output();
+    then:
+        output.as_ref().is_ok_and(|value| value.status.success());
+        let observed = events(&event_path);
+        maximum_active(&observed, &["a", "b"]) == 1;
+        maximum_active(&observed, &["a", "b", "c"]) == 2;
+        let shared_starts = observed
             .iter()
-            .position(|event| event == &("end".to_owned(), dependency.to_owned()));
-        assert!(
+            .filter(|(event, task)| event == "start" && matches!(task.as_str(), "a" | "b"))
+            .map(|(_, task)| task.as_str())
+            .collect::<Vec<_>>();
+        shared_starts == ["a", "b"];
+}
+
+sprock::spec! {
+    "executable descendants wait for every dependency";
+    given:
+        let fixture = RepositoryFixture::new("schema = 1\n[tasks.check]\nrun = [\"git\"]\n");
+        let event_path = fixture.cache().join("dependency-events");
+        let manifest = format!(
+            "schema = 1\ndefault = \"check\"\n[execution]\njobs = 3\nrepository_state = \"ignore\"\n[tasks.a]\n{}[tasks.b]\n{}[tasks.child]\n{}needs = [\"a\", \"b\"]\n[tasks.check]\nneeds = [\"child\"]\n",
+            executable("a", "work", 150, &event_path),
+            executable("b", "work", 300, &event_path),
+            executable("child", "work", 10, &event_path),
+        );
+        assert!(fixture.write_repository_file("zcheck.toml", &manifest));
+    when:
+        let output = fixture.command(binary()).arg("run").output();
+    then:
+        output.as_ref().is_ok_and(|value| value.status.success());
+        let observed = events(&event_path);
+        let child_start = observed
+            .iter()
+            .position(|event| event == &("start".to_owned(), "child".to_owned()));
+        ["a", "b"].into_iter().all(|dependency| {
+            let end = observed
+                .iter()
+                .position(|event| event == &("end".to_owned(), dependency.to_owned()));
             end.zip(child_start)
                 .is_some_and(|(left, right)| left < right)
-        );
-    }
+        });
 }
 
-#[test]
-fn fail_fast_stops_new_work_but_allows_running_tasks_to_finish() {
-    let fixture = RepositoryFixture::new("schema = 1\n[tasks.check]\nrun = [\"git\"]\n");
-    let event_path = fixture.cache().join("fail-fast-events");
-    let marker = fixture.cache().join("later-marker");
-    let later = executable("later", "work", 10, &event_path)
-        .replace(" }\n", &format!(", {MARKER} = {} }}\n", quoted(&marker)));
-    let manifest = format!(
-        "schema = 1\ndefault = \"check\"\n[execution]\njobs = 2\nrepository_state = \"ignore\"\n[tasks.fail]\n{}[tasks.running]\n{}[tasks.later]\n{later}[tasks.check]\nneeds = [\"fail\", \"running\", \"later\"]\n",
-        executable("fail", "fail", 100, &event_path),
-        executable("running", "work", 400, &event_path),
-    );
-    assert!(fixture.write_repository_file("zcheck.toml", &manifest));
-    let output = fixture
-        .command(binary())
-        .args(["run", "--fail-fast", "--format", "json"])
-        .output();
-    assert_eq!(
-        output.as_ref().ok().and_then(|value| value.status.code()),
-        Some(1)
-    );
-    let receipt = output.as_ref().ok().and_then(parse);
-    for (name, status) in [
-        ("fail", "failed"),
-        ("running", "passed"),
-        ("later", "blocked"),
-        ("check", "failed"),
-    ] {
-        assert_eq!(
+sprock::spec! {
+    "fail fast stops new work but allows running tasks to finish";
+    given:
+        let fixture = RepositoryFixture::new("schema = 1\n[tasks.check]\nrun = [\"git\"]\n");
+        let event_path = fixture.cache().join("fail-fast-events");
+        let marker = fixture.cache().join("later-marker");
+        let later = executable("later", "work", 10, &event_path)
+            .replace(" }\n", &format!(", {MARKER} = {} }}\n", quoted(&marker)));
+        let manifest = format!(
+            "schema = 1\ndefault = \"check\"\n[execution]\njobs = 2\nrepository_state = \"ignore\"\n[tasks.fail]\n{}[tasks.running]\n{}[tasks.later]\n{later}[tasks.check]\nneeds = [\"fail\", \"running\", \"later\"]\n",
+            executable("fail", "fail", 100, &event_path),
+            executable("running", "work", 400, &event_path),
+        );
+        assert!(fixture.write_repository_file("zcheck.toml", &manifest));
+    when:
+        let output = fixture
+            .command(binary())
+            .args(["run", "--fail-fast", "--format", "json"])
+            .output();
+    then:
+        output.as_ref().ok().and_then(|value| value.status.code()) == Some(1);
+        let receipt = output.as_ref().ok().and_then(parse);
+        [
+            ("fail", "failed"),
+            ("running", "passed"),
+            ("later", "blocked"),
+            ("check", "failed"),
+        ]
+        .into_iter()
+        .all(|(name, status)| {
             receipt
                 .as_ref()
                 .and_then(|value| task(value, name))
-                .and_then(|task| task["status"].as_str()),
-            Some(status)
-        );
-    }
-    assert!(!marker.exists());
-    assert!(
+                .and_then(|task| task["status"].as_str())
+                == Some(status)
+        });
+        !marker.exists();
         receipt
             .as_ref()
             .and_then(|value| task(value, "later"))
             .and_then(|task| task["reason"].as_str())
-            .is_some_and(|reason| reason.contains("fail-fast stopped scheduling"))
-    );
-
-    let continued = fixture
-        .command(binary())
-        .args(["run", "--format", "json"])
-        .output();
-    assert_eq!(
+            .is_some_and(|reason| reason.contains("fail-fast stopped scheduling"));
+    when:
+        let continued = fixture
+            .command(binary())
+            .args(["run", "--format", "json"])
+            .output();
+    then:
         continued
             .as_ref()
             .ok()
-            .and_then(|value| value.status.code()),
-        Some(1)
-    );
-    let continued = continued.as_ref().ok().and_then(parse);
-    assert_eq!(
+            .and_then(|value| value.status.code())
+            == Some(1);
+        let continued = continued.as_ref().ok().and_then(parse);
         continued
             .as_ref()
             .and_then(|value| task(value, "later"))
-            .and_then(|task| task["status"].as_str()),
-        Some("passed")
-    );
-    assert!(marker.is_file());
+            .and_then(|task| task["status"].as_str())
+            == Some("passed");
+        marker.is_file();
 }
 
-#[test]
-fn human_progress_reports_starts_and_completions_without_stream_interleaving() {
-    let fixture = RepositoryFixture::new("schema = 1\n[tasks.check]\nrun = [\"git\"]\n");
-    let event_path = fixture.cache().join("reporter-events");
-    let manifest = format!(
-        "schema = 1\ndefault = \"check\"\n[execution]\njobs = 2\nrepository_state = \"ignore\"\n[tasks.a]\n{}[tasks.b]\n{}[tasks.check]\nneeds = [\"a\", \"b\"]\n",
-        executable("a", "work", 50, &event_path),
-        executable("b", "work", 50, &event_path),
-    );
-    assert!(fixture.write_repository_file("zcheck.toml", &manifest));
-    let output = fixture.command(binary()).arg("run").output();
-    assert!(output.as_ref().is_ok_and(|value| value.status.success()));
-    let stderr = output.as_ref().map_or_else(
-        |_| String::new(),
-        |value| String::from_utf8_lossy(&value.stderr).into_owned(),
-    );
-    for expected in ["START  a", "START  b", "PASS   a", "PASS   b"] {
-        assert!(
-            stderr.contains(expected),
-            "missing progress line {expected}"
+sprock::spec! {
+    "human progress reports starts and completions without stream interleaving";
+    given:
+        let fixture = RepositoryFixture::new("schema = 1\n[tasks.check]\nrun = [\"git\"]\n");
+        let event_path = fixture.cache().join("reporter-events");
+        let manifest = format!(
+            "schema = 1\ndefault = \"check\"\n[execution]\njobs = 2\nrepository_state = \"ignore\"\n[tasks.a]\n{}[tasks.b]\n{}[tasks.check]\nneeds = [\"a\", \"b\"]\n",
+            executable("a", "work", 50, &event_path),
+            executable("b", "work", 50, &event_path),
         );
-    }
-    let lines = stderr.lines().collect::<Vec<_>>();
-    let position = |needle: &str| lines.iter().position(|line| line.starts_with(needle));
-    assert!(
+        assert!(fixture.write_repository_file("zcheck.toml", &manifest));
+    when:
+        let output = fixture.command(binary()).arg("run").output();
+    then:
+        output.as_ref().is_ok_and(|value| value.status.success());
+        let stderr = output.as_ref().map_or_else(
+            |_| String::new(),
+            |value| String::from_utf8_lossy(&value.stderr).into_owned(),
+        );
+        ["START  a", "START  b", "PASS   a", "PASS   b"]
+            .into_iter()
+            .all(|expected| stderr.contains(expected));
+        let lines = stderr.lines().collect::<Vec<_>>();
+        let position = |needle: &str| lines.iter().position(|line| line.starts_with(needle));
+    and: "ready tasks must be reported in deterministic plan order";
         position("START  a")
             .zip(position("START  b"))
-            .is_some_and(|(a, b)| a < b),
-        "ready tasks must be reported in deterministic plan order"
-    );
-    for task in ["a", "b"] {
-        assert!(
+            .is_some_and(|(a, b)| a < b);
+    and: "task completion must follow its start";
+        ["a", "b"].into_iter().all(|task| {
             position(&format!("START  {task}"))
                 .zip(position(&format!("PASS   {task}")))
-                .is_some_and(|(start, finish)| start < finish),
-            "task completion must follow its start"
-        );
-    }
-    assert!(stderr.lines().all(|line| {
-        line.starts_with("START")
-            || line.starts_with("PASS")
-            || line.starts_with("FAIL")
-            || line.starts_with("BLOCK")
-            || line.starts_with("SKIP")
-            || line.starts_with("CANCEL")
-    }));
+                .is_some_and(|(start, finish)| start < finish)
+        });
+        stderr.lines().all(|line| {
+            line.starts_with("START")
+                || line.starts_with("PASS")
+                || line.starts_with("FAIL")
+                || line.starts_with("BLOCK")
+                || line.starts_with("SKIP")
+                || line.starts_with("CANCEL")
+        });
 }

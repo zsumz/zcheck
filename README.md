@@ -192,6 +192,23 @@ zcheck can run `zrail check` as one task. Neither crate depends on the other.
 
 ```sh
 cargo fetch --locked
+```
+
+Tests use [Sprock](https://github.com/zsumz/sprock) `spec!` blocks and named data
+rows through Cargo's native test harness. Until the pinned revision is available
+on GitHub, fetch it from a sibling `sprock` checkout:
+
+```sh
+sprock_checkout=$(cd ../sprock && pwd)
+GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="url.file://$sprock_checkout.insteadOf" \
+  GIT_CONFIG_VALUE_0=https://github.com/zsumz/sprock.git \
+  CARGO_NET_GIT_FETCH_WITH_CLI=true cargo fetch --locked
+```
+
+Use the zrail revision pinned in `.github/actions/setup-zrail/action.yml` for
+specification evidence. Run qualification after fetching dependencies:
+
+```sh
 cargo run --locked --offline -p zcheck -- run check
 ```
 

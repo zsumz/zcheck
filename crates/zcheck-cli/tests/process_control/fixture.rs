@@ -16,17 +16,23 @@ use super::{HEARTBEAT, LATER_MARKER, ROLE};
 
 pub(super) const TEST_NAME: &str = "fixture::process_fixture";
 
-#[test]
-fn process_fixture() {
-    match env::var(ROLE).ok().as_deref() {
-        Some("large-output") => large_output(),
-        Some("graceful") => graceful(),
-        Some("orphan-parent") => spawn_child(),
-        Some("tree-parent") => tree_parent(),
-        Some("tree-child") => heartbeat(),
-        Some("later") => later_marker(),
-        _ => {}
-    }
+sprock::spec! {
+    "process fixture";
+    given:
+        let role = env::var(ROLE).ok();
+    when:
+        match role.as_deref() {
+            Some("large-output") => large_output(),
+            Some("graceful") => graceful(),
+            Some("orphan-parent") => spawn_child(),
+            Some("tree-parent") => tree_parent(),
+            Some("tree-child") => heartbeat(),
+            Some("later") => later_marker(),
+            _ => {}
+        }
+    then:
+        // The parent process verifies the dispatched behavior and its exit.
+        true;
 }
 
 fn large_output() {
